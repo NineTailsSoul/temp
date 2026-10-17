@@ -1,0 +1,56 @@
+name: Extract Samsung Firmware
+
+on:
+  push:
+    branches:
+      - main # Change this if your default branch is different (e.g., master)
+  workflow_dispatch:
+
+jobs:
+  extract-firmware:
+    runs-on: ubuntu-latest
+
+    steps:
+      # Step 1: Free up significant disk space on the runner
+      - name: Free Disk Space
+        run: |
+          echo "=== Disk space before cleanup ==="
+          df -h
+          sudo rm -rf /usr/share/dotnet
+          sudo rm -rf /usr/local/lib/android
+          sudo rm -rf /opt/ghc
+          sudo rm -rf /usr/local/share/powershell
+          sudo rm -rf /usr/share/swift
+          echo "=== Disk space after cleanup ==="
+          df -h
+
+      # Step 2: Download the Samsung firmware zip
+      - name: Download Firmware
+        run: |
+          # Replace the URL below with your actual direct download link
+          wget -O firmware.zip "https://s01.ooo/v2/IxJCDiMnLhQhNiw4NRE0FDURLiE1Ox4lFzssIDs2ByAzMUEgOzEUQDMQMCMBOyw/OzgHCi4vLzUPCBQENQMsCjQbMw04QAIGEjAFPzIbIBwBLz4AMyQzAQMkFSQzESEaAzsxMSEAHwYzCEIdLwgpOwMHAg4XCAcaAzhBAi47BikzQCAwMzYHMQM4BkIeCzwGHgM8FCMkNDEjCxVACTghHzInDQYuFx8rIwAvJCFAMxE8EQY5NRshDjURPho0ES8kNRYhOR44LwsJEQc5NBsjKyEAPg4hAAYsLjgeLDQRHg4yJTMsMiUNKzwAPh8mGzk5FyUzDTUHQQEuByADISxBIwMnOUANQAokMzYCICMXPjkDFzA1CS8pDTsxHhwzQAZCOzEHHjMsNCsNMT4eODAeHgk7CDAjFi4nAyw+QQMsHiYNAzs5HjEhARcHKQMeMTM4MxYHJiERBwsJJQICNBsGQjwlLwIeLCwnNDsdADQbMw4hCy8pMggzDA0RITY7BykFHicCCAMHBzMBFx0GJhs5Bh4kNj8jCzwGIws2AA=="
+
+      # Step 3: Extract AP file and instantly delete the massive zip
+      - name: Extract AP Tar File
+        run: |
+          unzip firmware.zip "AP_*.tar.md5"
+          rm -f firmware.zip
+
+      # Step 4: Pull out the 3 required .lz4 images from the AP archive
+      - name: Extract Target Images
+        run: |
+          tar -xf AP_*.tar.md5 boot.img.lz4 recovery.img.lz4 vbmeta.img.lz4
+          rm -f AP_*.tar.md5
+
+      # Step 5: Pack the 3 extracted images into to_patch.tar
+      - name: Pack Output Tar
+        run: |
+          tar -cf to_patch.tar boot.img.lz4 recovery.img.lz4 vbmeta.img.lz4
+
+      # Step 6: Upload the final tiny tar file to your GitHub Artifacts
+      - name: Upload Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: samsung-patch-files
+          path: to_patch.tar
+          retention-days: 3
