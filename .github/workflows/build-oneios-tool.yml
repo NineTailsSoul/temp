@@ -1,0 +1,22 @@
+name: Build oneios-tool
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Clone OneiOS
+        run: git clone --depth 1 https://github.com/akshaynexus/OneiOS.git
+
+      - name: Build oneios-tool
+        working-directory: OneiOS
+        run: cargo build --release --locked --manifest-path tools/oneios-tool/Cargo.toml
+
+      - name: Upload binary
+        uses: actions/upload-artifact@v7
+        with:
+          name: oneios-tool-linux-x86_64
+          path: OneiOS/tools/oneios-tool/target/release/oneios-tool
+          retention-days: 7
